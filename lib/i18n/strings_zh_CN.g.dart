@@ -43,7 +43,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	// Translations
 
 	/// zh-CN: 'Breeze'
-	String get appName => 'Breeze';
+	String get appName => '如漫画';
 
 	late final Translations$database$zh_CN database = Translations$database$zh_CN.internal(_root);
 	late final Translations$common$zh_CN common = Translations$common$zh_CN.internal(_root);
@@ -4364,7 +4364,7 @@ class Translations$dialog$zh_CN {
 extension on Translations {
 	dynamic _flatMapFunction(String path) {
 		return switch (path) {
-			'appName' => 'Breeze',
+			'appName' => '如漫画',
 			'database.incompatible' => '数据库不兼容，请使用更新版本的软件',
 			'common.ok' => '确定',
 			'common.cancel' => '取消',

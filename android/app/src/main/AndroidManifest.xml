@@ -35,7 +35,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
-        android:label="Breeze"
+        android:label="如漫画"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:enableOnBackInvokedCallback="false">

@@ -99,7 +99,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'Breeze',
+                      '如漫画',
                       style: theme.textTheme.titleSmall?.copyWith(
                         color: colorScheme.onSurface,
                         fontWeight: FontWeight.w500,
@@ -111,7 +111,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                   if (isMacOS) const Spacer(),
                   if (isMacOS)
                     Text(
-                      'Breeze',
+                      '如漫画',
                       style: theme.textTheme.titleSmall?.copyWith(
                         color: colorScheme.onSurface.withValues(alpha: 0.7),
                         fontSize: 13, // macOS 标题通常更小更精致

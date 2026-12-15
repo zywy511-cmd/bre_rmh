@@ -39,7 +39,7 @@ class TranslationsEnUs extends Translations with BaseTranslations<AppLocale, Tra
 	TranslationsEnUs $copyWith({TranslationMetadata<AppLocale, Translations>? meta}) => TranslationsEnUs(meta: meta ?? this.$meta);
 
 	// Translations
-	@override String get appName => 'Breeze';
+	@override String get appName => '如漫画';
 	@override late final _Translations$database$en_US database = _Translations$database$en_US._(_root);
 	@override late final _Translations$common$en_US common = _Translations$common$en_US._(_root);
 	@override late final _Translations$error$en_US error = _Translations$error$en_US._(_root);
@@ -1732,7 +1732,7 @@ class _Translations$dialog$en_US extends Translations$dialog$zh_CN {
 extension on TranslationsEnUs {
 	dynamic _flatMapFunction(String path) {
 		return switch (path) {
-			'appName' => 'Breeze',
+			'appName' => '如漫画',
 			'database.incompatible' => 'The database is incompatible. Please update to a newer version.',
 			'common.ok' => 'OK',
 			'common.cancel' => 'Cancel',
