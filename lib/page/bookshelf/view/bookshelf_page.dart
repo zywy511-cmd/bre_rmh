@@ -6,7 +6,6 @@ import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/cubit/plugin_registry_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/bookshelf/bookshelf.dart';
-import 'package:zephyr/page/plugin_home/view/plugin_home_pages.dart';
 import 'package:zephyr/page/search/widget/search_input_dialog.dart';
 import 'package:zephyr/plugin/plugin_registry_service.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
@@ -62,23 +61,16 @@ class _BookshelfPageContent extends StatefulWidget {
 
 class _BookshelfPageContentState extends State<_BookshelfPageContent>
     with SingleTickerProviderStateMixin {
-  // 标签顺序：收藏 / 云收藏 / 历史 / 下载。云收藏是内嵌的插件页，不是书架模式。
+  // 标签顺序：收藏 / 历史 / 下载。
   late final List<String> _labels = [
     t.bookshelf.favorite,
-    t.oldHome.cloudFavorite,
     t.bookshelf.history,
     t.bookshelf.download,
   ];
 
-  /// 云收藏标签页的固定下标。
-  static const int _cloudFavoriteIndex = 1;
-
-  /// 当前是否停在云收藏标签页（该页不参与书架搜索/筛选）。
-  bool get _isCloudFavoriteTab => _currentIndex == _cloudFavoriteIndex;
-
   late int _currentIndex;
   late final TabController _tabController;
-  final List<int> _refreshSignals = [0, 0, 0, 0];
+  final List<int> _refreshSignals = [0, 0, 0];
   final FocusNode _searchFocusNode = FocusNode();
   // 关键词防抖：短时间内连续输入只保留最后一次，停顿后才真正写入过滤；
   // 回车提交走 onSubmitted 立即生效，不经过这里。
@@ -89,7 +81,9 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex.clamp(0, _labels.length - 1);
+    // 云收藏标签已移除：旧下标 2/3（历史/下载）整体前移一位，0/1（收藏/云收藏）落到收藏。
+    final savedIndex = widget.initialIndex >= 2 ? widget.initialIndex - 1 : 0;
+    _currentIndex = savedIndex.clamp(0, _labels.length - 1);
     _tabController = TabController(
       initialIndex: _currentIndex,
       length: _labels.length,
@@ -133,16 +127,15 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
               refreshSignal: _refreshSignals[0],
               isActive: _currentIndex == 0,
             ),
-            const PluginCloudFavoritePage(embedded: true),
             FolderShelfPage(
               mode: ShelfPageMode.history,
-              refreshSignal: _refreshSignals[2],
-              isActive: _currentIndex == 2,
+              refreshSignal: _refreshSignals[1],
+              isActive: _currentIndex == 1,
             ),
             FolderShelfPage(
               mode: ShelfPageMode.download,
-              refreshSignal: _refreshSignals[3],
-              isActive: _currentIndex == 3,
+              refreshSignal: _refreshSignals[2],
+              isActive: _currentIndex == 2,
             ),
           ],
         ),
@@ -156,25 +149,23 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
         _buildSleekTabs(),
         const SizedBox(width: 24),
         Expanded(
-          child: _isCloudFavoriteTab
-              ? const SizedBox.shrink()
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  children: [
-                    Flexible(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 400),
-                        child: _buildShelfSearchField(autoExpand: false),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      tooltip: t.bookshelf.filter,
-                      icon: const Icon(Icons.tune),
-                      onPressed: _openFilter,
-                    ),
-                  ],
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.start,
+            children: [
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  child: _buildShelfSearchField(autoExpand: false),
                 ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: t.bookshelf.filter,
+                icon: const Icon(Icons.tune),
+                onPressed: _openFilter,
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -221,12 +212,11 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
             onPressed: _exitSearch,
           ),
           Expanded(child: _buildShelfSearchField(autoExpand: true)),
-          if (!_isCloudFavoriteTab)
-            IconButton(
-              tooltip: t.bookshelf.filter,
-              icon: const Icon(Icons.tune),
-              onPressed: _openFilterFromSearch,
-            ),
+          IconButton(
+            tooltip: t.bookshelf.filter,
+            icon: const Icon(Icons.tune),
+            onPressed: _openFilterFromSearch,
+          ),
         ],
       );
     }
@@ -239,14 +229,12 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
             child: _buildSleekTabs(),
           ),
         ),
-        if (!_isCloudFavoriteTab) ...[
-          IconButton(icon: const Icon(Icons.search), onPressed: _expandSearch),
-          IconButton(
-            tooltip: t.bookshelf.filter,
-            icon: const Icon(Icons.tune),
-            onPressed: _openFilter,
-          ),
-        ],
+        IconButton(icon: const Icon(Icons.search), onPressed: _expandSearch),
+        IconButton(
+          tooltip: t.bookshelf.filter,
+          icon: const Icon(Icons.tune),
+          onPressed: _openFilter,
+        ),
       ],
     );
   }
@@ -375,8 +363,8 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
 
   ShelfPageMode _currentMode() {
     return switch (_currentIndex) {
-      2 => ShelfPageMode.history,
-      3 => ShelfPageMode.download,
+      1 => ShelfPageMode.history,
+      2 => ShelfPageMode.download,
       _ => ShelfPageMode.favorite,
     };
   }
@@ -409,7 +397,6 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
   }
 
   void _triggerRefresh({bool goTop = false}) {
-    if (_isCloudFavoriteTab) return;
     setState(() {
       _refreshSignals[_currentIndex] = _refreshSignals[_currentIndex] + 1;
     });
@@ -420,9 +407,7 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
       return;
     }
     setState(() {
-      // 云收藏（下标 1）是插件页，不使用 refreshSignal，跳过。
       for (var i = 0; i < _refreshSignals.length; i++) {
-        if (i == _cloudFavoriteIndex) continue;
         _refreshSignals[i] = _refreshSignals[i] + 1;
       }
     });

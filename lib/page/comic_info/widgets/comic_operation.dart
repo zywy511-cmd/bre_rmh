@@ -1,4 +1,3 @@
-import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/config/global/global_setting.dart';
@@ -8,10 +7,8 @@ import 'package:zephyr/page/comic_info/models/collect_comic.dart';
 import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
 import 'package:zephyr/util/error_filter.dart';
-import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 
-import 'package:zephyr/widgets/dialog.dart';
 import 'package:zephyr/widgets/toast.dart';
 import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/bookshelf/widgets/folder_target_picker.dart';
@@ -42,14 +39,12 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
   NormalComicAllInfo get normalInfo => widget.normalInfo;
   ComicInfo get comicInfoView => normalInfo.comicInfo;
   bool isCollected = false;
-  bool isLiked = false;
   bool isCloudCollected = false;
 
   @override
   void initState() {
     super.initState();
     _syncLocalCollectStatus();
-    isLiked = normalInfo.isLiked;
     isCloudCollected = normalInfo.isFavourite;
   }
 
@@ -142,45 +137,21 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
       onTap: _toggleLocalFavorite,
       onLongPress: _chooseLocalFavoriteFolders,
     );
-    final cloudCollectItem = _OperationItemData(
-      icon: isCloudCollected ? Icons.cloud_done_outlined : Icons.cloud_outlined,
-      text: isCloudCollected
-          ? t.comicInfo.cloudCollected
-          : t.comicInfo.cloudCollect,
-      highlighted: isCloudCollected,
-      accentColor: Colors.pink,
-      enabled: true,
-      onTap: _toggleCloudFavorite,
-    );
-    final actions = [
-      _OperationItemData(
-        icon: isLiked ? Icons.favorite : Icons.favorite_border,
-        text: t.comicInfo.likes(count: normalInfo.totalLikes),
-        highlighted: isLiked,
-        accentColor: Colors.red,
-        enabled: normalInfo.allowLike,
-        onTap: _toggleCloudLike,
-      ),
-      _OperationItemData(
-        icon: Icons.mode_comment_outlined,
-        text: t.comicInfo.comments(count: normalInfo.totalComments),
-        enabled: normalInfo.allowComments,
-        onTap: _openComments,
-      ),
-      localCollectItem,
-      cloudCollectItem,
-    ];
+    final actions = [localCollectItem];
 
     return SizedBox(
       width: double.infinity,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final isDesktop = constraints.maxWidth >= 900;
-          final itemWidth = switch (constraints.maxWidth) {
-            < 420 => (constraints.maxWidth - 10) / 2,
-            < 900 => (constraints.maxWidth - 30) / 4,
-            _ => 136.0,
-          };
+          // 只剩本地收藏一个按钮时不再按四等分排，给它一个居中的固定宽度。
+          final itemWidth = actions.length == 1
+              ? constraints.maxWidth.clamp(0, 220).toDouble()
+              : switch (constraints.maxWidth) {
+                  < 420 => (constraints.maxWidth - 10) / 2,
+                  < 900 => (constraints.maxWidth - 30) / 4,
+                  _ => 136.0,
+                };
 
           return Center(
             child: Wrap(
@@ -198,26 +169,6 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
             ),
           );
         },
-      ),
-    );
-  }
-
-  void _openComments() {
-    if (!normalInfo.allowComments) {
-      final reason = normalInfo.allowCommentsReason.trim();
-      commonDialog(
-        context,
-        t.comicInfo.commentForbiddenTitle,
-        reason.isNotEmpty ? reason : t.comicInfo.commentForbidden,
-      );
-      return;
-    }
-
-    context.pushRoute(
-      PluginCommentsScaffoldRoute(
-        from: widget.from,
-        comicId: comicInfoView.id.toString(),
-        comicTitle: comicInfoView.title,
       ),
     );
   }
@@ -332,64 +283,6 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
     }
   }
 
-  Future<void> _toggleCloudFavorite() async {
-    try {
-      showInfoToast(
-        isCloudCollected
-            ? t.comicInfo.removingCloudCollection
-            : t.comicInfo.collectingToCloud,
-      );
-      final next = await toggleCloudComicFavorite(
-        context: context,
-        from: widget.from,
-        comicId: comicInfoView.id,
-        currentStatus: isCloudCollected,
-        legacyAllowCollected: normalInfo.allowCollected,
-        legacyAllowCollectedReason: normalInfo.allowCollectedReason,
-        collectionTargetId: widget.collectionTargetId,
-        collectionTargetName: widget.collectionTargetName,
-      );
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        isCloudCollected = next;
-      });
-      if (next) {
-        await _autoFollowIfEnabled();
-      }
-      showSuccessToast(
-        next
-            ? t.comicInfo.cloudCollectSuccess
-            : t.comicInfo.cloudUncollectSuccess,
-      );
-    } on FavoriteWorkflowUnsupportedException catch (error) {
-      logger.e(error);
-      if (mounted) {
-        final reason = error.reason.trim();
-        showInfoToast(
-          reason.isNotEmpty ? reason : t.comicInfo.cloudCollectDisabled,
-        );
-      }
-    } on FavoriteWorkflowIncompleteException catch (error) {
-      logger.e(error);
-      if (mounted) {
-        showInfoToast(
-          error.result.message ?? t.comicInfo.cloudCollectIncomplete,
-        );
-      }
-    } catch (error) {
-      logger.e(error);
-      if (!mounted) {
-        return;
-      }
-      showErrorToast(
-        normalizeSearchErrorMessage(error),
-        duration: const Duration(seconds: 5),
-      );
-    }
-  }
-
   Future<bool> _showUncollectConfirmDialog() async {
     final result = await showDialog<bool>(
       context: context,
@@ -411,40 +304,6 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
       },
     );
     return result == true;
-  }
-
-  Future<void> _toggleCloudLike() async {
-    if (!normalInfo.allowLike) {
-      final reason = normalInfo.allowLikeReason.trim();
-      showInfoToast(reason.isNotEmpty ? reason : t.comicInfo.likeDisabled);
-      return;
-    }
-    try {
-      showInfoToast(isLiked ? t.comicInfo.unliking : t.comicInfo.liking);
-      final next = await toggleCloudComicLike(
-        from: widget.from,
-        comicId: comicInfoView.id,
-        currentStatus: isLiked,
-      );
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        isLiked = next;
-      });
-      showSuccessToast(
-        next ? t.comicInfo.likeSuccess : t.comicInfo.unlikeSuccess,
-      );
-    } catch (error) {
-      logger.e(error);
-      if (!mounted) {
-        return;
-      }
-      showErrorToast(
-        t.comicInfo.likeFailed(error: normalizeSearchErrorMessage(error)),
-        duration: const Duration(seconds: 5),
-      );
-    }
   }
 }
 
